@@ -1,22 +1,21 @@
 <?php
 // Nombre del archivo: includes/topbar.php
 // Autor: Arturo Enriquez Betancourt con Krillin
-// Fecha: 2026-05-08
-// Versión: 1.2
-// Descripción: Barra superior. Se integraron los botones de control para colapsar el sidebar y alternar entre modo claro y oscuro.
+// Fecha y Hora: 2026-11-30 16:45:00 CST
+// Versión: 1.4 (Restauración de la estructura del encabezado superior para corregir duplicidad visual con el sidebar)
+// Descripción: Barra superior del Portal de Héroes. Integra controles para colapsar el menú lateral, alternar entre modo claro y oscuro, y cerrar sesión.
 
 ?>
-        <header class="h-20 bg-white/40 dark:bg-darkbase-900/40 backdrop-blur-md border-b border-white/50 dark:border-gray-800 flex items-center justify-between px-8 z-10 transition-colors">
+        <header class="h-20 bg-white/40 dark:bg-darkbase-900/40 backdrop-blur-md border-b border-white/50 dark:border-gray-800 flex items-center justify-between px-8 z-10 shrink-0 transition-colors">
             
-            <div class="flex items-center gap-4 flex-1 max-w-xl">
-                <button onclick="toggleSidebar()" class="p-2 text-gray-500 hover:bg-white/50 dark:hover:bg-gray-800 rounded-xl transition-all">
+            <div class="flex items-center gap-4 flex-1">
+                <button onclick="toggleSidebar()" class="p-2 text-gray-500 hover:bg-white/50 dark:hover:bg-gray-800 rounded-xl transition-all" title="Alternar Menú">
                     <i class="ph ph-list text-2xl"></i>
                 </button>
 
-                <div class="relative w-full">
-                    <i class="ph ph-magnifying-glass absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-lg"></i>
-                    <input type="text" placeholder="Buscar métricas o comandos (⌘K)..." 
-                           class="w-full bg-white/60 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-full py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-calori-500 transition-all dark:text-white">
+                <div class="hidden sm:flex items-center gap-2 px-3.5 py-1.5 bg-white/60 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-700 rounded-full text-xs font-semibold text-gray-600 dark:text-gray-300">
+                    <i class="ph-fill ph-shield-check text-calori-600 dark:text-calori-500 text-base"></i>
+                    <span>Centro de Mando CaloriTrack</span>
                 </div>
             </div>
 

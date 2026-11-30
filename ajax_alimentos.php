@@ -1,13 +1,12 @@
 <?php
 // Nombre del archivo: ajax_alimentos.php
 // Autor: Arturo Enriquez Betancourt con Krillin
-// Fecha y Hora: 2026-11-16 12:03:00 CST
-// Versión: 1.4 (Saneamiento estricto intval/urlencode en parámetros GET, autoprotección de logs y SSL activo)
-// Descripción: Controlador Proxy RESTful para el Catálogo Maestro de Alimentos. Incorpora token WAF, validación numérica de IDs/paginación y verificación de certificado SSL hacia Hermes.
+// Fecha y Hora: 2026-11-30 17:10:00 CST
+// Versión: 1.5 (Integración de acciones failed_searches y update_failed_status hacia /admin/alimentos/failed-searches)
+// Descripción: Controlador Proxy RESTful para el Catálogo Maestro de Alimentos y el Reporte de Búsquedas No Encontradas (BI & Gemini Grounding). Incorpora token WAF, validación de parámetros y SSL estricto.
 
 require_once __DIR__ . '/includes/session.php';
 
-// Sistema de logs aislados para depuración si algo falla con Hermes
 function debugLogFood($message) {
     $logDir = __DIR__ . '/logs';
     if (!is_dir($logDir)) {
@@ -23,7 +22,6 @@ function debugLogFood($message) {
 
 header('Content-Type: application/json; charset=utf-8');
 
-// Validación estricta de Héroe autenticado
 if (!isset($_SESSION['user_token'])) {
     echo json_encode(['success' => false, 'http_code' => 401, 'message' => 'No autorizado. Vuelve a iniciar sesión.']);
     exit();
@@ -62,6 +60,32 @@ if ($action === 'list' && $method === 'GET') {
     curl_setopt($ch, CURLOPT_URL, $fetchUrl);
     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'GET');
 } 
+elseif ($action === 'failed_searches' && $method === 'GET') {
+    $page = max(1, intval($_GET['page'] ?? 1));
+    $limit = max(1, intval($_GET['limit'] ?? 50));
+    $search = urlencode(trim($_GET['search'] ?? ''));
+    $statusRaw = strtolower(trim($_GET['status'] ?? ''));
+    $allowedStatuses = ['pending', 'resolved', 'ignored'];
+    $status = in_array($statusRaw, $allowedStatuses, true) ? $statusRaw : '';
+
+    $fetchUrl = $apiUrl . "/failed-searches?page={$page}&limit={$limit}";
+    if ($status !== '') {
+        $fetchUrl .= "&status={$status}";
+    }
+    if (!empty($search)) {
+        $fetchUrl .= "&search={$search}";
+    }
+
+    curl_setopt($ch, CURLOPT_URL, $fetchUrl);
+    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'GET');
+}
+elseif ($action === 'update_failed_status' && ($method === 'PUT' || $method === 'POST')) {
+    $rawInput = file_get_contents('php://input');
+    $headers[] = 'Content-Length: ' . strlen($rawInput);
+    curl_setopt($ch, CURLOPT_URL, $apiUrl . '/failed-searches/status');
+    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PUT');
+    curl_setopt($ch, CURLOPT_POSTFIELDS, $rawInput);
+}
 elseif ($action === 'get' && $method === 'GET') {
     if ($id <= 0) { echo json_encode(['success' => false, 'message' => 'ID válido requerido.']); exit(); }
     curl_setopt($ch, CURLOPT_URL, $apiUrl . '/' . $id);
@@ -92,7 +116,6 @@ else {
     exit();
 }
 
-// Configuración Base cURL con SSL estricto
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
@@ -104,19 +127,16 @@ $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 $curlError = curl_error($ch);
 curl_close($ch);
 
-// KRILLIN FIX: Protección global contra sesiones caducadas en Hermes
 if ($httpCode === 401) {
     if (session_status() === PHP_SESSION_NONE) { session_start(); }
     session_destroy();
 }
 
-// Manejo de Respuesta HTTP 204 (Delete exitoso sin contenido)
 if ($httpCode === 204) {
     echo json_encode(['success' => true, 'http_code' => 204, 'message' => 'Eliminado exitosamente']);
     exit();
 }
 
-// Error crítico de red
 if ($curlError) {
     debugLogFood("Error cURL Crítico: " . $curlError);
     echo json_encode(['success' => false, 'message' => 'Error de conexión con Hermes.', 'error' => $curlError]);
@@ -125,7 +145,6 @@ if ($curlError) {
 
 $decodedResponse = json_decode($response, true);
 
-// Manejo de Error 409 (Conflicto Relacional DB - Restricción FK)
 if ($httpCode === 409) {
     echo json_encode([
         'success' => false,
@@ -136,7 +155,6 @@ if ($httpCode === 409) {
     exit();
 }
 
-// Respuesta Estándar de la API
 echo json_encode([
     'success' => ($httpCode >= 200 && $httpCode < 300),
     'http_code' => $httpCode,
